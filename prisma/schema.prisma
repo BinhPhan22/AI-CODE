@@ -1,0 +1,305 @@
+// ViHealth.vn — Database schema
+// PostgreSQL + Prisma — hosting Railway
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== USER & AUTH =====
+
+model User {
+  id            String   @id @default(cuid())
+  clerkId       String   @unique
+  email         String   @unique
+  fullName      String?
+  phone         String?
+  avatarUrl     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  healthProfile HealthProfile?
+  orders        Order[]
+  chatMessages  ChatMessage[]
+  addresses     Address[]
+  reviews       Review[]
+
+  @@index([email])
+}
+
+model HealthProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Thông tin cơ bản
+  dateOfBirth     DateTime?
+  gender          Gender?
+  heightCm        Float?
+  weightKg        Float?
+
+  // Mục tiêu sức khoẻ
+  goals           HealthGoal[]   // ví dụ: WEIGHT_LOSS, MUSCLE_GAIN, BETTER_SLEEP
+  allergies       String[]       // dị ứng (đậu phộng, hải sản...)
+  conditions      String[]       // bệnh nền (tiểu đường, cao huyết áp...)
+  medications     String[]       // thuốc đang dùng
+  diet            String?        // chế độ ăn (chay, keto...)
+
+  notes           String?        @db.Text
+  updatedAt       DateTime       @updatedAt
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum HealthGoal {
+  WEIGHT_LOSS
+  WEIGHT_GAIN
+  MUSCLE_GAIN
+  BETTER_SLEEP
+  ENERGY_BOOST
+  IMMUNE_SUPPORT
+  GUT_HEALTH
+  HEART_HEALTH
+  BRAIN_HEALTH
+  SKIN_HEALTH
+}
+
+model Address {
+  id         String  @id @default(cuid())
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  recipient  String
+  phone      String
+  street     String
+  ward       String?
+  district   String
+  city       String
+  isDefault  Boolean @default(false)
+
+  orders     Order[]
+}
+
+// ===== PRODUCT CATALOG =====
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?   @db.Text
+  imageUrl    String?
+  parentId    String?
+  parent      Category? @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryTree")
+
+  products    Product[]
+  createdAt   DateTime  @default(now())
+}
+
+model Brand {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  logoUrl     String?
+  description String?  @db.Text
+  country     String?
+
+  products    Product[]
+}
+
+model Product {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  name          String
+  shortDesc     String?  @db.Text
+  description   String   @db.Text
+  ingredients   String?  @db.Text  // Thành phần
+  usage         String?  @db.Text  // Hướng dẫn sử dụng
+  warnings      String?  @db.Text  // Cảnh báo, lưu ý
+  aiSummary     String?  @db.Text  // Nhận xét AI về sản phẩm
+
+  priceVnd      Int                // đơn vị: VND
+  compareAtVnd  Int?               // giá so sánh (gạch ngang)
+  stock         Int      @default(0)
+  rating        Float    @default(0)
+  reviewCount   Int      @default(0)
+
+  images        String[]           // mảng URL ảnh
+  thumbnail     String?
+
+  categoryId    String
+  category      Category @relation(fields: [categoryId], references: [id])
+  brandId       String?
+  brand         Brand?   @relation(fields: [brandId], references: [id])
+
+  tags          String[]           // bổ sung canxi, hỗ trợ tiêu hoá...
+  goals         HealthGoal[]       // sản phẩm phù hợp mục tiêu nào
+
+  isActive      Boolean  @default(true)
+  isFeatured    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orderItems    OrderItem[]
+  reviews       Review[]
+
+  @@index([categoryId])
+  @@index([slug])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  rating     Int      // 1-5
+  title      String?
+  content    String   @db.Text
+  isVerified Boolean  @default(false)
+
+  createdAt  DateTime @default(now())
+
+  @@unique([productId, userId])
+}
+
+// ===== ORDER & PAYMENT =====
+
+model Order {
+  id           String        @id @default(cuid())
+  orderNumber  String        @unique
+  userId       String
+  user         User          @relation(fields: [userId], references: [id])
+  addressId    String
+  address      Address       @relation(fields: [addressId], references: [id])
+
+  items        OrderItem[]
+
+  subtotalVnd  Int
+  shippingVnd  Int           @default(0)
+  discountVnd  Int           @default(0)
+  totalVnd     Int
+
+  status       OrderStatus   @default(PENDING)
+  paymentMethod PaymentMethod
+  paymentStatus PaymentStatus @default(UNPAID)
+  paymentRef   String?
+
+  notes        String?
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id         String  @id @default(cuid())
+  orderId    String
+  order      Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+
+  quantity   Int
+  priceVnd   Int     // giá tại thời điểm mua
+}
+
+enum OrderStatus {
+  PENDING        // chờ xác nhận
+  CONFIRMED      // đã xác nhận
+  SHIPPING       // đang giao
+  DELIVERED      // đã giao
+  CANCELLED      // đã huỷ
+  RETURNED       // đã trả hàng
+}
+
+enum PaymentMethod {
+  VNPAY
+  MOMO
+  COD            // thanh toán khi nhận hàng
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  FAILED
+  REFUNDED
+}
+
+// ===== AI CHAT =====
+
+model ChatConversation {
+  id        String   @id @default(cuid())
+  userId    String?
+  title     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages  ChatMessage[]
+}
+
+model ChatMessage {
+  id              String   @id @default(cuid())
+  conversationId  String
+  conversation    ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id])
+
+  role            ChatRole
+  content         String   @db.Text
+
+  // Sản phẩm gợi ý kèm theo tin nhắn (nếu có)
+  suggestedProducts String[]  // mảng product IDs
+
+  tokensIn        Int?
+  tokensOut       Int?
+  modelUsed       String?
+
+  createdAt       DateTime @default(now())
+
+  @@index([conversationId])
+  @@index([userId])
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+// ===== BLOG =====
+
+model BlogPost {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  excerpt     String   @db.Text
+  content     String   @db.Text
+  coverImage  String?
+
+  authorName  String   @default("ViHealth Team")
+  tags        String[]
+
+  isPublished Boolean  @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // SEO
+  metaTitle       String?
+  metaDescription String?
+
+  @@index([slug])
+  @@index([isPublished, publishedAt])
+}

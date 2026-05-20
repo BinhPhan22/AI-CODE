@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== Base ===== */
+:root {
+  --brand:        #EC008C;
+  --brand-dark:   #A8005F;
+  --brand-light:  #FDE4F1;
+  --accent:       #00A6E5;
+  --accent-dark:  #0077A8;
+  --accent-light: #E0F4FC;
+  --text:         #0F172A;
+  --text-muted:   #475569;
+  --bg:           #FFFFFF;
+  --bg-soft:      #F8FAFC;
+  --border:       #E2E8F0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  color: var(--text);
+  background: var(--bg);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ===== Components ===== */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl font-medium transition
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500
+           focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply btn bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700 px-5 py-2.5;
+  }
+  .btn-secondary {
+    @apply btn bg-brand-light text-brand-dark hover:bg-brand-200 px-5 py-2.5;
+  }
+  .btn-ghost {
+    @apply btn text-brand-700 hover:bg-brand-50 px-4 py-2;
+  }
+  .input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5
+           text-slate-900 placeholder:text-slate-400
+           focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
+  }
+  .card {
+    @apply rounded-2xl border border-slate-200 bg-white p-5;
+  }
+  .container-content {
+    @apply mx-auto w-full max-w-content px-4 sm:px-6 lg:px-8;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-full bg-brand-light px-3 py-1 text-xs font-medium text-brand-dark;
+  }
+}
+
+/* ===== Chat bubble animation ===== */
+@keyframes blink {
+  0%, 100% { opacity: 0.2; }
+  50%      { opacity: 1; }
+}
+.typing-dot {
+  animation: blink 1.4s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+/* Scrollbar */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
